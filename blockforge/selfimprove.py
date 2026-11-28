@@ -19,7 +19,7 @@ def assess(blocks, ground=None, terrain_blocks=None, size=None, with_quality=Tru
     found / q = checks.run / quality.score of these blocks when the caller has them already (a session caches them)."""
     blocks = blocks or {}
     if found is None:
-        found = checks.run(blocks, ground=ground) if blocks else []
+        found = checks.run(blocks, ground=ground, request=prompt) if blocks else []
     if not (blocks and with_quality):
         q = None
     elif q is None:
