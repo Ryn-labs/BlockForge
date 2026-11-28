@@ -243,6 +243,8 @@ BlockForge checks all of this after your script runs; anything that can't exist 
   a walkable floor inside with 2+ free blocks over it (3 is better) and every storey reached by a stair, a light every
   6 blocks or so inside so no floor is dark, a closed roof, and the foundation flush with the land (no wall over air,
   no land piled up the walls).
+- Walls: solid outer walls (log posts, plank/plaster/stone panels, framed_house); glass only in windows 1-2 wide and 2
+  high (window_with_box); never fences, iron bars, glass panes, stained glass or leaves as the wall itself.
 - Grounding: base sits on y=0 with a little landscaping (paths, grass, flowers, bushes, rocks) unless the
   prompt is an object/statue/pixel-art. Nothing floats unless it is meant to.
 - Organic forms (statues, creatures, trees, ships): build from ellipsoids/spheres/lines; use colour to

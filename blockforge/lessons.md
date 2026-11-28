@@ -21,7 +21,7 @@
 - Keep the blocks in front of and behind every door clear; nothing solid there.
 - Build doors as a lower and upper half with the same facing and hinge.
 - Put each house door at the ground's level (or one stair step up); make every room reachable by walking, 2 free blocks overhead.
-- Place windows so they do not face a wall or a neighbouring building.
+- Make outer walls solid (log posts, plank/plaster/stone panels), never fences, bars, panes or stained glass; glass only in windows 1-2 wide and 2 high that do not face a wall or a neighbour.
 - Stairs inside need a hole in the floor above and 2 free blocks over every step.
 - Furnish rooms with a few useful items (bed, table, chest) instead of leaving them empty.
 
