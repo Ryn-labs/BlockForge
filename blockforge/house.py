@@ -830,6 +830,7 @@ def findings(C, ground=None, max_blocks=None, budget=None, request=None):
 # ---- WALLS: the outer walls of the rooms are walls, not fences, bars, glass or leaves
 SEE_PCT = 25                        # a face with more see-through cells than this % is no wall
 OPEN_H, OPEN_W = 2, 3               # a see-through patch taller or wider than this is no window
+SLIT_H = 3                           # but a 1-wide glass slit up to this high is a window (arrow slits, tall narrow windows)
 WALL_ROWS = 5                       # wall rows looked at per storey (floor to eaves)
 MIN_FACE = 6                        # filled cells a face needs before its % counts
 WINDOW_PCT = 50                     # glass windows of a fine size over this % of a face: more glass than wall
@@ -936,9 +937,12 @@ def _face(face, d, ys):
                     patch.append(q)
         h = max(p[1] for p in patch) - min(p[1] for p in patch) + 1
         w = max(p[along] for p in patch) - min(p[along] for p in patch) + 1
-        if h > OPEN_H or w > OPEN_W:
+        glass = all(see[p].wall != W_SEE for p in patch)
+        if glass and w == 1 and h <= SLIT_H:
+            windows += len(patch)                       # a tall narrow window / arrow slit (1 wide, up to 3 high)
+        elif h > OPEN_H or w > OPEN_W:
             big.append((len(patch), w, h, min(patch, key=lambda p: (p[1], p[0], p[2]))))
-        elif all(see[p].wall != W_SEE for p in patch):
+        elif glass:
             windows += len(patch)                       # a glass window of a fine size
     pct = 100 * len(see) // max(1, filled)
     counted = len(see) - windows
