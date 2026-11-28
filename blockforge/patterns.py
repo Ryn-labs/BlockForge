@@ -1505,9 +1505,9 @@ def bay_window(x, y, z, facing, width=3, floors=1, storey=4, depth=1, wall=None,
                glass="glass_pane", box="oak_trapdoor"):
     """A bay window standing out of a wall: `width` (3 or 5) wide, `depth` blocks out (1 or 2) on the `facing` side of a
     wall whose outside face is the row at (x, z) (x, z is the middle of the bay, on the wall line); log posts on the
-    corners, glass panes on the front and sides of every floor (`floors` of `storey` free blocks from y), a floor slab
-    and a small pent roof of `roof` stairs on top. The wall behind it is opened into the bay. It breaks a long flat
-    wall into shorter runs. wall = the fill (default: birch planks, the light look)."""
+    corners, glass panes (2 high, wall fill above) on the front and sides of every floor (`floors` of `storey` free
+    blocks from y), a floor slab and a small pent roof of `roof` stairs on top. The wall behind it is opened into the
+    bay. It breaks a long flat wall into shorter runs. wall = the fill (default: birch planks, the light look)."""
     dx, dz = _dir(facing)
     px, pz = (1, 0) if _AXIS[facing] == "x" else (0, 1)
     width = 5 if int(width) >= 5 else 3
@@ -1546,9 +1546,10 @@ def bay_window(x, y, z, facing, width=3, floors=1, storey=4, depth=1, wall=None,
                 else:
                     st = "'air'"
                 out.append(f"block({cx}, {fy}, {cz}, {fill!r})")
-                if st != "'air'":
-                    out.append(f"fill({cx}, {fy + 1}, {cz}, {cx}, {fy + storey - 2}, {cz}, {st})")
-                    out.append(f"block({cx}, {fy + storey - 1}, {cz}, {fill!r})")
+                if st != "'air'":                                   # glass 2 high at most, wall fill above it
+                    g = min(fy + storey - 2, fy + 2)
+                    out.append(f"fill({cx}, {fy + 1}, {cz}, {cx}, {g}, {cz}, {st})")
+                    out.append(f"fill({cx}, {g + 1}, {cz}, {cx}, {fy + storey - 1}, {cz}, {fill!r})")
                 else:
                     out.append(f"fill({cx}, {fy + 1}, {cz}, {cx}, {fy + storey - 1}, {cz}, 'air')")
                 out.append(f"block({cx}, {fy + storey}, {cz}, {_st(frame, axis=_AXIS[facing])})")
@@ -1678,7 +1679,8 @@ def manor_layout(x, y, z, facing="south", style="light", roof=ROOF_DEFAULT, trim
         f = sd("east" if sgn > 0 else "west")
         out.append(f"block({wx}, {Y}, {wz}, {_st('oak_door', facing=f, half='lower', hinge='left', open=False)})\n"
                    f"block({wx}, {Y + 1}, {wz}, {_st('oak_door', facing=f, half='upper', hinge='left', open=False)})\n")
-    # ---- windows: 2 x 2 with shutters and a flower box; a tall 3-wide window over the porch
+    # ---- windows: 2 x 2 with shutters and a flower box; a 3-wide window over the porch (2 high: glass is for windows,
+    # never a wall panel - the house check flags a patch taller than 2)
     for f in range(3):
         wy = Y + 1 + f * (S + 1)
         for l1 in (-6, 5):
@@ -1686,7 +1688,7 @@ def manor_layout(x, y, z, facing="south", style="light", roof=ROOF_DEFAULT, trim
             if f < 2:                                                # the top floor's back is under the bay's eaves
                 out.append(win(l1, l1 + 1, wy, -5, "north"))
         if f:
-            out.append(win(-1, 1, wy, 8, "south", height=3))
+            out.append(win(-1, 1, wy, 8, "south"))
         if f < 2:
             out.append(win(-1, 1, wy, -8, "north"))
     for sgn in (1, -1):
