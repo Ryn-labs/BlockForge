@@ -584,7 +584,7 @@ def _generate_loop(text, size, model, usage, prompt, image_path, log, terrain=No
     from . import checks, loop
     bid = loop.run(text, model, usage, find_claude(), log, image_path, terrain=terrain, title=prompt[:60])
     blocks = dict(_iter_blocks(store.get_blocks(bid)))
-    found = checks.run(blocks, size, ground=_ground_of(blocks, terrain))
+    found = checks.run(blocks, size, ground=_ground_of(blocks, terrain), request=prompt)
     checks_meta = {"total": checks.total(found), "by_check": checks.counts(found)}
     log("Checks: " + (checks.summary(found) if found else "no problems"))
     _record_mistakes(found, bid)
@@ -793,7 +793,7 @@ def generate(prompt, size="medium", palette="auto", model=None, engine=None, ima
 
         def _ground(b):
             return terr.Ground(b, land) if land else None
-        found = checks.run(blocks, size, ground=_ground(blocks))
+        found = checks.run(blocks, size, ground=_ground(blocks), request=prompt)
         if found and MAX_CHECK_FIXES > 0:
             log("Checks: " + checks.summary(found))
             log(f"Asking {who} to fix the walking, door and floating problems...")
@@ -806,7 +806,7 @@ def generate(prompt, size="medium", palette="auto", model=None, engine=None, ima
                             "fix these problems in place, don't add or remove whole sections.")
                 _, code2, _ = extract(convo.follow_up(msg, code))
                 code2, blocks2, meta2 = build(code2)
-                found2 = checks.run(blocks2, size, ground=_ground(blocks2))
+                found2 = checks.run(blocks2, size, ground=_ground(blocks2), request=prompt)
                 size_ok = True
                 if sized:
                     size_ok = prompts.size_error(size, prompts.dims_of(blocks2))[0] <= prompts.size_error(size, prompts.dims_of(blocks))[0]
@@ -831,7 +831,7 @@ def generate(prompt, size="medium", palette="auto", model=None, engine=None, ima
                 _, code2, _ = extract(convo.follow_up(prompts.quality_fix_message(q), code))
                 code2, blocks2, meta2 = build(code2)
                 q2 = _quality(blocks2)
-                found2 = checks.run(blocks2, size, ground=_ground(blocks2))
+                found2 = checks.run(blocks2, size, ground=_ground(blocks2), request=prompt)
                 sized = not parent_id and not base
                 size_ok = not sized or (prompts.size_error(size, prompts.dims_of(blocks2))[0]
                                         <= prompts.size_error(size, prompts.dims_of(blocks))[0])
@@ -905,7 +905,7 @@ def generate(prompt, size="medium", palette="auto", model=None, engine=None, ima
                     log(f"Kept the earlier version ({e}).")
                     break
 
-        found = checks.run(blocks, size, ground=_ground(blocks))                  # final state (the test lab may have changed the build)
+        found = checks.run(blocks, size, ground=_ground(blocks), request=prompt)                  # final state (the test lab may have changed the build)
         checks_meta = {"total": checks.total(found), "by_check": checks.counts(found)}
         q = _quality(blocks)
         quality_meta = {"total": q["total"], "parts": q["parts"], "town": q["town"]} if q["building"] else None

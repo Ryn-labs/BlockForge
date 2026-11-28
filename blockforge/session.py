@@ -75,7 +75,12 @@ class Session:
         """checks.run of the build now (cached per content: check, review and save_build after a step reuse it)."""
         k = ("checks", self.key())
         got = _RESULTS.get(k)
-        return got if got is not None else _remember(_RESULTS, k, checks.run(self.blocks, ground=self.ground()))
+        return got if got is not None else _remember(_RESULTS, k, checks.run(self.blocks, ground=self.ground(),
+                                                                             request=self.request()))
+
+    def request(self):
+        """What was asked, for the checks: the title and the size words (a greenhouse may be glass)."""
+        return f"{self.title or ''} {self.size_hint or ''}".strip()
 
     def top(self):
         """terrain.ground_top of the build now {(x, z): y} (cached per content)."""
@@ -581,8 +586,8 @@ def save(s, title=None):
     pack, version, popts = mods.build_opts()
     blocks = dict(s.blocks)
     final = placement.process(blocks, final=True, **popts)             # nothing impossible gets saved
-    found = checks.run(blocks, ground=s.ground())
-    code = "\n\n".join((e.get("code") or "").strip() for e in s.history if e.get("code")) or None
+    found = checks.run(blocks, ground=s.ground(), request=s.request())
+    code ="\n\n".join((e.get("code") or "").strip() for e in s.history if e.get("code")) or None
     ents = [tuple(e) for e in s.entities]
     m = store.save_build(blocks, title or s.title, prompt=s.size_hint or "", code=code, source="claude_chat",
                          model="claude-code-chat", fixes=final["fixed"], warnings=final["problems"],

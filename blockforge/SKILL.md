@@ -136,6 +136,8 @@ check finds every building (covered rooms with walls) and wants, for each one:
 - A light every 6 blocks or so inside (framed_house hangs lanterns under its ceilings): no floor at block light 0.
 - A closed roof, and the foundation flush with the land: walls on the ground or on posts, never over air, and no land
   piled up the walls.
+- Solid outer walls: log posts with plank/plaster/stone panels (framed_house), glass only in windows of 1-2 wide and 2
+  high (window_with_box); never fences, bars, panes, stained glass or leaves as the wall (fences are for railings).
 
 ## Quality habits
 - Use 3-5 materials with a pattern (corner posts, a base course, different roof). Plain boxes look boring.

@@ -26,7 +26,7 @@ FIX_LINES = {
     "blocked_doors": "Keep the 2 blocks in front of every door free, with a floor to stand on",
     "overwritten": "Plan parts so you don't fill and then carve the same blocks",
     "house": "Every house: a door at ground level (or one stair step up), 2-high walkable rooms, a light every 6 blocks, "
-             "a closed roof, walls on the ground",
+             "a closed roof, walls on the ground and of solid blocks (glass only in 1-2 wide windows, no fence walls)",
 }
 LABELS = {"buried_path": "buried paths", "jump_steps": "jump steps", "size_off": "wrong size", "floating": "floating parts",
           "removed": "removed blocks", "corner_turns": "corner turns", "wrong_facing": "wrong facings",
@@ -38,7 +38,8 @@ CHECK_MAP = {"floating": "floating", "buried_path": "buried_path", "headroom": "
              "wrong_facing": "wrong_facing", "door_blocked": "blocked_doors", "blocked_doors": "blocked_doors",
              "size_off": "size_off", "removed": "removed", "overwritten": "overwritten", "house": "house",
              "door_unreachable": "house", "interior_unreachable": "house", "low_headroom": "house",
-             "dark_spawn_spot": "house", "roof_hole": "house", "wall_over_air": "house", "land_against_wall": "house"}
+             "dark_spawn_spot": "house", "roof_hole": "house", "wall_over_air": "house", "land_against_wall": "house",
+             "see_through_wall": "house", "wrong_glass": "house"}
 
 
 def _load():

@@ -1,5 +1,5 @@
 """Build checks shared by the app and the AI: walkable paths, doors, floating parts, and the house check (house.py:
-every building can be walked into and through, is lit, roofed and stands on the ground).
+every building can be walked into and through, is lit, roofed, stands on the ground and has solid outer walls).
 
 run(blocks) takes {(x, y, z): "minecraft:state[props]"} and returns findings:
   {"check": name, "at": [x, y, z], "text": "plain sentence with coordinates", "count": n}
@@ -15,6 +15,7 @@ CHECK_LABELS = {
     "headroom": "headroom", "door_unreachable": "door not reachable", "interior_unreachable": "rooms not reachable",
     "low_headroom": "low headroom inside", "dark_spawn_spot": "dark spawn spot", "roof_hole": "roof hole",
     "wall_over_air": "wall over air", "land_against_wall": "land against wall",
+    "see_through_wall": "see-through wall", "wrong_glass": "wrong glass wall",
 }
 
 DV = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
@@ -318,10 +319,12 @@ def _covered_path(C, stand, x, y, z):
     return None
 
 
-def run(blocks, size=None, ground=None):
+def run(blocks, size=None, ground=None, request=None):
     """All findings for a build, capped per check. `size` is accepted for callers that have it; no check needs it yet.
     `ground` (terrain.Ground) = the build sits on terrain: floating is measured against the land, and paths that run into
-    the land are buried paths. The terrain's own blocks are never reported."""
+    the land are buried paths. The terrain's own blocks are never reported. `request` = what was asked (prompt or title)
+    when the caller has it: a greenhouse, conservatory or other glass build skips the wall check (house.glass_asked);
+    None checks the walls."""
     C = blocks
     if not C:
         return []
@@ -415,7 +418,7 @@ def run(blocks, size=None, ground=None):
 
     from . import house                                    # every building: way in, walk through, light, roof, ground
     try:
-        found += house.findings(C, ground)
+        found += house.findings(C, ground, request=request)
     except Exception as e:                                 # a bug in the house check must never break every build's checks
         house.NOTES[:] = [f"house check skipped after an internal error ({type(e).__name__})"]
         import logging
@@ -447,14 +450,25 @@ HOUSE_ADVICE = ("Houses: every building needs a door (or a 2-high opening) at th
                 "land: walls on the ground or on posts, never hanging over air, and no land piled up the walls.")
 
 
+WALL_CHECKS = ("see_through_wall", "wrong_glass")
+WALL_ADVICE = ("Walls: the outer walls of a house are solid - fences, fence gates, iron bars, chains, glass panes or "
+               "blocks, stained glass, *_wall blocks and leaves are never the wall itself. Make the wall from solid blocks "
+               "- frame posts of logs, panels of planks/plaster/stone - and keep glass to windows of 1-2 wide and 2 high: "
+               "framed_house (or framed_wall) for the walls, window_with_box or window for the windows, "
+               "gable_roof_house_shell and manor_layout as whole houses that do it right. Fences belong on railings of "
+               "verandas, balconies and porches only.")
+
+
 def advice(findings):
     """Lines that tell the AI which proven patterns fix these findings (stairs: straight_stair_run, external_stair ...;
-    buried paths: road; houses: what the house check wants)."""
+    buried paths: road; houses: what the house check wants; walls: framed_house, window_with_box)."""
     out = [STAIR_ADVICE] if any(f["check"] in STAIR_CHECKS for f in findings) else []
     if any(f["check"] == "buried_path" for f in findings):
         out.append(BURIED_ADVICE)
     if any(f["check"] in HOUSE_CHECKS for f in findings):
         out.append(HOUSE_ADVICE)
+    if any(f["check"] in WALL_CHECKS for f in findings):
+        out.append(WALL_ADVICE)
     return out
 
 
