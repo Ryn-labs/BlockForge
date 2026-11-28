@@ -146,10 +146,18 @@ def _size_of(blocks):
     return [b[3] - b[0] + 1, b[4] - b[1] + 1, b[5] - b[2] + 1]
 
 
-def _check_of(blocks):
+def _request_of(c):
+    """The chat's session title and size words (the checks skip the wall check for a glass build), or None."""
+    try:
+        return session.load(c["session"]).request()
+    except Exception:
+        return None
+
+
+def _check_of(blocks, request=None):
     if not blocks:
         return {"total": 0, "text": "Nothing built yet"}
-    found = checks.run(blocks)
+    found = checks.run(blocks, request=request)
     return {"total": checks.total(found), "text": checks.summary(found) if found else "No problems"}
 
 
@@ -446,7 +454,7 @@ def _new_version(c, note, parent, branch, part_id=None, change=None, blocks=None
     blocks = blocks if blocks is not None else _blocks_of(c["session"])
     v = {"id": vid, "n": c["counter"], "note": note[:120], "parent": parent, "branch": branch, "snapshot": snap,
          "session": c["session"], "time": time.time(), "blocks": len(blocks), "size": _size_of(blocks),
-         "check": tiles_check or _check_of(blocks), "part_id": part_id, "kept": False,
+         "check": tiles_check or _check_of(blocks, _request_of(c)), "part_id": part_id, "kept": False,
          "plan": [dict(p) for p in c["plan"]], **(change or {})}
     c["versions"].append(v)
     c["head"] = vid
