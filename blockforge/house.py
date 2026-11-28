@@ -30,8 +30,10 @@ Per building:
   wall_over_air         the base of the ground-storey walls hangs 2+ blocks over air with no support or post near it
   land_against_wall     land (dirt, grass, stone, ...) piled 2+ blocks up an outside wall
   see_through_wall      an outer wall face of a storey (one side; floor row to ceiling row) that is over 25% fences,
-                        gates, bars, chains, panes, glass, *_wall blocks or leaves, or has a patch of them taller than 2
-                        or wider than 3 (a railing with air over it, a doorway, a wall between two rooms do not count)
+                        gates, bars, chains, *_wall blocks, leaves or glass outside windows, or has a patch of see-through
+                        cells taller than 2 or wider than 3. A glass window up to 3 wide and 2 high is a window, not wall
+                        (unless windows are over half the face). A railing with air over it, a doorway and a wall
+                        between two rooms are no outer wall
   wrong_glass           the same, when most of it is stained or tinted glass (wall panels, not small windows)
                         (a request for a greenhouse, conservatory, glass, modern, aquarium or observatory build skips
                         both; a church, chapel or stained-glass request skips wrong_glass)
@@ -191,15 +193,18 @@ def _emission(b, p):
     return LUM.get(b, 0)
 
 
-# what a wall cell is made of (the wall check): see-through stuff that is no wall, tinted glass, solid wall, a door, a hole
-W_HOLE, W_DOOR, W_SOLID, W_SEE, W_TINT = range(5)
-SEE_NAMES = {"iron_bars", "chain", "iron_chain", "glass", "glass_pane"}
-SEE_ENDS = ("_fence", "_fence_gate", "_bars", "_chain", "_pane", "_glass", "_wall", "leaves")
+# what a wall cell is made of (the wall check): a hole, a door, solid wall, and what is no wall: clear glass (fine in
+# small windows), stained or tinted glass (fine in small windows), fences, bars, chains, *_wall blocks, leaves (never)
+W_HOLE, W_DOOR, W_SOLID, W_GLASS, W_TINT, W_SEE = range(6)
+SEE_NAMES = {"iron_bars", "chain", "iron_chain"}
+SEE_ENDS = ("_fence", "_fence_gate", "_bars", "_chain", "_wall", "leaves")
 
 
 def _wall_kind(b, kd):
     if "stained_glass" in b or b == "tinted_glass":
         return W_TINT
+    if b in ("glass", "glass_pane") or b.endswith(("_glass", "_pane")):
+        return W_GLASS
     if b in SEE_NAMES or b.endswith(SEE_ENDS):
         return W_SEE
     if kd == "door":
@@ -292,8 +297,11 @@ class _Build:
         xs1 = zs1 = -10 ** 9
         lad = []
         cache = _CLS
+        see = False                          # any fence, bar, pane, glass, *_wall or leaves (else no wall check)
         for (x, y, z), s in C.items():
             k = cache.get(s) or _cls(s)
+            if k.wall > W_SOLID:
+                see = True
             if ymin is None or y < ymin:
                 ymin = y
             if x < xs0:
@@ -333,6 +341,7 @@ class _Build:
             nodes.append((x, y, z, k.lo, k.hi, ct, k.struct, k.spawn and not (s1 is not None and (cache.get(s1) or _cls(s1)).nospawnin)
                           and not (s2 is not None and (cache.get(s2) or _cls(s2)).nospawnin)))
         self.ymin = ymin if ymin is not None else 0
+        self.see = see
         # ladders: a climbing spot at every ladder cell (any standing height from its floor y-1 up to y)
         for (x, y, z) in lad:
             if not self.passable(x, y + 1, z) and not self.passable(x, y - 1, z):
@@ -823,6 +832,7 @@ SEE_PCT = 25                        # a face with more see-through cells than th
 OPEN_H, OPEN_W = 2, 3               # a see-through patch taller or wider than this is no window
 WALL_ROWS = 5                       # wall rows looked at per storey (floor to eaves)
 MIN_FACE = 6                        # filled cells a face needs before its % counts
+WINDOW_PCT = 50                     # glass windows of a fine size over this % of a face: more glass than wall
 GLASS_WORDS = ("greenhouse", "conservator", "glass", "modern", "aquarium", "observator", "orangery", "sunroom")
 STAINED_WORDS = ("stained", "church", "chapel", "cathedral", "basilica", "abbey")
 WALL_FIX = ("make the wall from solid blocks - frame posts of logs, panels of planks/plaster/stone - and keep glass to "
@@ -832,10 +842,13 @@ WALL_FIX = ("make the wall from solid blocks - frame posts of logs, panels of pl
 def glass_asked(request):
     """What the wall check leaves out for this request: 'all' for a build meant to be glass (greenhouse, conservatory,
     glass, modern, aquarium, observatory ...), 'stained' for a church or a stained-glass build (tall coloured windows
-    are its style), None to check both kinds. Read like quality.dark_asked: the words of the request, by their start."""
+    are its style), None to check both kinds. Read like quality.dark_asked: the words of the request, by their start;
+    "glass windows" or "glass panes" asks for windows, not a glass build."""
     words = "".join(ch if ch.isalnum() else " " for ch in str(request or "").lower()).split()
-    if any(w.startswith(GLASS_WORDS) for w in words):
-        return "all"
+    for i, w in enumerate(words):
+        if w.startswith(GLASS_WORDS) and not (w.startswith("glass") and words[i + 1:i + 2]
+                                               and words[i + 1].startswith(("window", "pane"))):
+            return "all"
     if any(w.startswith(STAINED_WORDS) for w in words):
         return "stained"
     return None
@@ -846,20 +859,28 @@ def _walls(B, comp, skip=None):
     band of the wall, from the floor row up to the ceiling row, at most WALL_ROWS free rows; a column with a door or an
     open head-high cell is a doorway, a railing or an open side and is left out; a wall between two rooms of the
     building is no outer wall; corner posts are no face's).
-    A face fails when fences, gates, bars, chains, panes, glass, *_wall blocks or leaves are over SEE_PCT % of its
-    filled cells, or form a patch taller than OPEN_H or wider than OPEN_W. The kind is wrong_glass when stained or
-    tinted glass is most of what fails."""
-    if skip == "all":
+    A face fails when fences, gates, bars, chains, *_wall blocks, leaves and glass outside windows are over SEE_PCT %
+    of its filled cells, or see-through cells form a patch taller than OPEN_H or wider than OPEN_W (_face). The kind
+    is wrong_glass when stained or tinted glass is most of what fails."""
+    if skip == "all" or not B.see:
         return []
     nodes = B.nodes
     st = B.state
     out = []
     where = None
-    lv = collections.Counter(nodes[i][1] for i in comp)
-    for ys in sorted(y for y, c in lv.items() if c >= MIN_ROOM):
-        cells = {(nodes[i][0], nodes[i][2]) for i in comp if abs(nodes[i][1] - ys) <= 1}
+    lv = collections.defaultdict(set)
+    for i in comp:
+        lv[nodes[i][1]].add((nodes[i][0], nodes[i][2]))
+    levels = []
+    for y in sorted((y for y, c in lv.items() if len(c) >= MIN_ROOM), key=lambda y: (-len(lv[y]), y)):
+        if all(abs(y - o) > 2 for o in levels):
+            levels.append(y)                            # one storey per floor level (a step or slab floor is no storey)
+    for ys in sorted(levels):
+        cells = lv[ys].union(lv.get(ys - 1, ()), lv.get(ys + 1, ()))
         faces = [{} for _ in DXZ]                       # per side: {(x, z) wall column: [state class per row]}
         for (x, z) in cells:
+            if (x + 1, z) in cells and (x - 1, z) in cells and (x, z + 1) in cells and (x, z - 1) in cells:
+                continue                                # inside the room
             for d, (dx, dz) in enumerate(DXZ):
                 q = (x + dx, z + dz)
                 if q in cells or (x - dx, z - dz) not in cells or q in faces[d]:
@@ -886,21 +907,22 @@ def _walls(B, comp, skip=None):
 
 
 def _face(face, d, ys):
-    """(kind, spot, text) when the wall face {(x, z): [state class per row from ys]} fails, else None."""
+    """(kind, spot, text) when the wall face {(x, z): [state class per row from ys]} fails, else None. A glass window
+    up to OPEN_W wide and OPEN_H high is a window, not wall: it counts only when the glass is over WINDOW_PCT % of
+    the face. Fences, bars, chains, *_wall blocks and leaves always count."""
     see = {}                                            # (x, y, z) -> state class of a see-through cell
     filled = 0
     for (x, z), col in face.items():
         for r, k in enumerate(col):
-            if k.wall in (W_SOLID, W_SEE, W_TINT):
+            if k.wall >= W_SOLID:
                 filled += 1
                 if k.wall != W_SOLID:
                     see[(x, ys + r, z)] = k
     if not see:
         return None
-    pct = 100 * len(see) // max(1, filled)
     along = 2 if d < 2 else 0                           # east/west sides run along z, north/south sides along x
     steps = ((0, 1, 0), (0, -1, 0)) + (((0, 0, 1), (0, 0, -1)) if along == 2 else ((1, 0, 0), (-1, 0, 0)))
-    big, left = [], set(see)
+    big, windows, left = [], 0, set(see)
     while left:                                         # see-through patches in the plane of the face
         p0 = left.pop()
         patch, k = [p0], 0
@@ -916,15 +938,19 @@ def _face(face, d, ys):
         w = max(p[along] for p in patch) - min(p[along] for p in patch) + 1
         if h > OPEN_H or w > OPEN_W:
             big.append((len(patch), w, h, min(patch, key=lambda p: (p[1], p[0], p[2]))))
-    if not big and (pct <= SEE_PCT or filled < MIN_FACE):
+        elif all(see[p].wall != W_SEE for p in patch):
+            windows += len(patch)                       # a glass window of a fine size
+    pct = 100 * len(see) // max(1, filled)
+    counted = len(see) - windows
+    if not big and (filled < MIN_FACE or (counted * 100 <= SEE_PCT * filled and len(see) * 100 <= WINDOW_PCT * filled)):
         return None
     tint = sum(1 for k in see.values() if k.wall == W_TINT)
     kind = "wrong_glass" if tint * 2 > len(see) else "see_through_wall"
     what = ", ".join(n for n, _c in collections.Counter(k.name for k in see.values()).most_common(3))
     xs = [c[0] for c in face]
     zs = [c[1] for c in face]
-    span = (f"x {min(xs)}..{max(xs)}" if min(xs) != max(xs) else f"x {xs[0]}") + ", " + \
-           (f"z {min(zs)}..{max(zs)}" if min(zs) != max(zs) else f"z {zs[0]}")
+    span = ", ".join(f"{a} {lo}..{hi}" if lo != hi else f"{a} {lo}" for a, lo, hi in (("x", min(xs), max(xs)),
+                                                                                    ("z", min(zs), max(zs))))
     top = max(len(c) for c in face.values()) - 1
     text = f"{pct}% of its {filled} wall cells ({span}, y {ys}..{ys + top}) are {what}"
     if big:
